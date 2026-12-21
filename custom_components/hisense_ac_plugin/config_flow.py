@@ -37,6 +37,7 @@ class HisenseOptionsFlowHandler(OptionsFlow):
                 try:
                     # 重新获取设备列表
                     devices = await coordinator.api_client.async_get_devices
+                    _LOGGER.debug("config_flow:async_step_init:got devices:%s", devices)
                     coordinator._devices = devices
                     # 强制更新一次状态
                     await coordinator.async_refresh()
@@ -169,7 +170,6 @@ class OAuth2FlowHandler(
             k: '***' if k in ('token', 'token_type') else v 
             for k, v in data.items()
         })
-        
         return self.async_create_entry(
             title=self.flow_impl.name,
             data={

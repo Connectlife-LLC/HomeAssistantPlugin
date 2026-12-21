@@ -102,8 +102,8 @@ class SplitWater035699Parser(BaseDeviceParser):
                 value_range="16~32,61~90",
                 read_write="RW"
             ),
-            "f_power_consumption": DeviceAttribute(
-                key="f_power_consumption",
+            "electric": DeviceAttribute(
+                key="electric",
                 name="电量累积消耗值",
                 attr_type="Number",
                 read_write="R"

@@ -100,5 +100,11 @@ class WindowAC008399Parser(BaseDeviceParser):
                 name="室内温度",
                 attr_type="Number",
                 read_write="R"
-            )
+            ),
+            "electric": DeviceAttribute(
+                key="electric",
+                name="电量累积消耗值",
+                attr_type="Number",
+                read_write="R"
+            ),
         }

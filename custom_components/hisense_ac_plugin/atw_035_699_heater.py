@@ -124,8 +124,8 @@ class Atw035699WaterHeater(CoordinatorEntity, WaterHeaterEntity):
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, device.device_id)},
             name=device.name,
-            manufacturer="Hisense",
-            model=f"{device.type_name} ({device.feature_name})",
+            manufacturer=device.brand,
+            model=f"{device.type_name} ",
         )
         _LOGGER.debug("进入ATW 035-699热水器实体: %s", device.feature_name)
         device_type = device.get_device_type()

@@ -148,9 +148,10 @@ class HisenseClimate(CoordinatorEntity, ClimateEntity):
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, device.device_id)},
             name=device.name,
-            manufacturer="Hisense",
-            model=f"{device.type_name} ({device.feature_name})",
+            manufacturer=device.brand,
+            model=f"{device.type_name} ",
         )
+        _LOGGER.debug("climate init, %s", self._attr_device_info)
         if device.feature_code == '19901':
             self._attr_target_temperature_step = 0.5
         # Get device parser to determine available modes and options
@@ -291,6 +292,7 @@ class HisenseClimate(CoordinatorEntity, ClimateEntity):
             position6_damper_control = self.static_data.get("Wind_speed_gear_selection")
         fan_modes = []
         fan_speed_attr = self._parser.attributes.get(StatusKey.FAN_SPEED)
+        _LOGGER.debug("风速选项: %s: %s:%s", self._current_feature_code,fan_speed_attr, fan_speed_attr.value_map)
         if fan_speed_attr and fan_speed_attr.value_map:
             for key, value in fan_speed_attr.value_map.items():
                 # Map Chinese descriptions to standard fan modes
@@ -308,9 +310,8 @@ class HisenseClimate(CoordinatorEntity, ClimateEntity):
                 elif "超高" == value or "ultra high" == value.lower():
                     fan_modes.append(SFAN_ULTRA_HIGH)
                 else:
-                    # Use the Chinese description as the mode name
+                    # Use the translated label for custom fan speed
                     fan_modes.append(value)
-
         if fan_modes:
             # 新增逻辑：检查条件并过滤模式
             if position6_damper_control != '9':
@@ -394,23 +395,16 @@ class HisenseClimate(CoordinatorEntity, ClimateEntity):
         """Return hvac operation mode."""
         if not self._device:
             return HVACMode.OFF
-
         power = self._device.get_status_value(StatusKey.POWER)
         if not power or power == "0":
             return HVACMode.OFF
-
         mode = self._device.get_status_value(StatusKey.MODE)
         if not mode:
-            return HVACMode.AUTO  # Default to AUTO if mode is not set
-        _LOGGER.debug("当前设备 %s  模式%s ", self._current_feature_code, mode)
-        # Try to map the mode using the device parser
+            return HVACMode.AUTO
         if hasattr(self, '_parser') and self._parser:
             work_mode_attr = self._parser.attributes.get(StatusKey.MODE)
             if work_mode_attr and work_mode_attr.value_map and mode in work_mode_attr.value_map:
                 mode_desc = work_mode_attr.value_map[mode]
-                _LOGGER.debug("Mode %s maps to description: %s", mode, mode_desc)
-
-                # Map to HA modes based on description
                 if "自动" in mode_desc or "auto" in mode_desc.lower():
                     return HVACMode.AUTO
                 elif "制冷" in mode_desc or "cool" in mode_desc.lower():
@@ -421,8 +415,6 @@ class HisenseClimate(CoordinatorEntity, ClimateEntity):
                     return HVACMode.DRY
                 elif "送风" in mode_desc or "fan" in mode_desc.lower():
                     return HVACMode.FAN_ONLY
-
-        # Fallback to standard mapping
         ha_mode = STR_TO_HA_MODE.get(mode)
         return HVACMode(ha_mode) if ha_mode else HVACMode.AUTO
 
@@ -433,19 +425,13 @@ class HisenseClimate(CoordinatorEntity, ClimateEntity):
         """Return the fan setting."""
         if not self._device:
             return None
-
         fan_mode = self._device.get_status_value(StatusKey.FAN_SPEED)
         if not fan_mode:
-            return FAN_AUTO  # Default to auto
-
-        # Try to map using device parser
+            return FAN_AUTO
         if hasattr(self, '_parser') and self._parser:
             fan_attr = self._parser.attributes.get(StatusKey.FAN_SPEED)
             if fan_attr and fan_attr.value_map and fan_mode in fan_attr.value_map:
                 fan_desc = fan_attr.value_map[fan_mode]
-                _LOGGER.debug("Fan mode %s maps to fan: %s", fan_mode, fan_desc)
-
-                # Map to standard fan modes based on description
                 if "自动" == fan_desc or "auto" == fan_desc.lower():
                     return FAN_AUTO
                 elif "超低" == fan_desc or "ultra low" == fan_desc.lower():
@@ -459,10 +445,8 @@ class HisenseClimate(CoordinatorEntity, ClimateEntity):
                 elif "超高" == fan_desc or "ultra high" == fan_desc.lower():
                     return SFAN_ULTRA_HIGH
                 else:
-                    # Use the Chinese description as the mode name
-                    return fan_desc
-
-        # Fallback to the raw value
+                    # return self._get_fan_speed_translation(fan_desc)
+                     return fan_desc
         return fan_mode
 
     @property
@@ -482,26 +466,16 @@ class HisenseClimate(CoordinatorEntity, ClimateEntity):
         """Return the swing setting."""
         if not self._device:
             return None
-        _LOGGER.debug("风向改变 %s with status: %s", self._current_feature_code, self._device.status)
-        # Get vertical swing status
         vertical_swing = self._device.get_status_value(StatusKey.SWING)
-
-        # Get horizontal swing status
         horizontal_swing = self._device.get_status_value("t_left_right")
-        # 特别处理：如果是 199 设备，强制水平摆风为 None（不支持）
         if self._current_feature_code == '199':
             horizontal_swing = None
-        # Determine swing mode based on vertical and horizontal settings
         if (not vertical_swing or vertical_swing == "0") and (not horizontal_swing or horizontal_swing == "0"):
             return SWING_OFF
         elif vertical_swing == "1" and (not horizontal_swing or horizontal_swing == "0"):
             return SWING_VERTICAL
         elif (not vertical_swing or vertical_swing == "0") and horizontal_swing == "1":
             return SWING_HORIZONTAL
-        # elif vertical_swing == "1" and horizontal_swing == "1":
-        #     return SWING_BOTH
-
-        # Default to off if we can't determine the mode
         return SWING_OFF
 
     @property
@@ -559,7 +533,8 @@ class HisenseClimate(CoordinatorEntity, ClimateEntity):
             _LOGGER.error("Failed to set temperature: %s", err)
 
     async def async_set_hvac_mode(self, hvac_mode: HVACMode) -> None:
-        # 更新缓存和时间戳
+        self._pending_hvac_mode = hvac_mode
+        self._pending_hvac_mode_time = time.time()
         self._cached_hvac_mode = hvac_mode
         self._cached_fan_mode = self.fan_mode
         self._cached_swing_mode = self.swing_mode
@@ -645,6 +620,7 @@ class HisenseClimate(CoordinatorEntity, ClimateEntity):
             if hasattr(self, '_parser') and self._parser:
                 fan_attr = self._parser.attributes.get(StatusKey.FAN_SPEED)
                 if fan_attr and fan_attr.value_map:
+                    # 1. 先用标准风速常量匹配
                     for key, value in fan_attr.value_map.items():
                         if fan_mode == FAN_AUTO and ("自动" in value or "auto" in value.lower()):
                             hisense_fan_mode = key
@@ -733,6 +709,7 @@ class HisenseClimate(CoordinatorEntity, ClimateEntity):
         """Turn the entity on."""
         try:
             _LOGGER.debug("Turning on device %s", self._device_id)
+            self.set_pending_state(True)
             await self.coordinator.async_control_device(
                 puid=self._device_id,
                 properties={StatusKey.POWER: "1"},
@@ -744,6 +721,7 @@ class HisenseClimate(CoordinatorEntity, ClimateEntity):
         """Turn the entity off."""
         try:
             _LOGGER.debug("Turning off device %s", self._device_id)
+            self.set_pending_state(False)
             await self.coordinator.async_control_device(
                 puid=self._device_id,
                 properties={StatusKey.POWER: "0"},

@@ -4,6 +4,7 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 import logging
+import re
 from typing import Any, Dict, List, Optional, Protocol
 
 from homeassistant.exceptions import HomeAssistantError
@@ -96,6 +97,7 @@ class DeviceInfo:
         self.room_id = data.get("roomId")
         self.room_name = data.get("roomName")
         self._failed_data = []
+        self.brand = data.get("brand", "Hisense")
         # Status information
         status_list = data.get("statusList", {})
         if isinstance(status_list, dict):
@@ -103,15 +105,42 @@ class DeviceInfo:
         else:
             _LOGGER.warning("Invalid status data: %s", status_list)
             self.status = {}
-            
+        deviceExtendInfoList = data.get("deviceExtendInfoList", {})
+
+
+        if isinstance(deviceExtendInfoList, dict):
+             self.status.update(deviceExtendInfoList)
         # Other information
+                # error_code
+        pattern = re.compile(r'^Error_\d+$')
+        if self.type_code == "032" or self.type_code == "027":
+            # 先收集所有错误键，避免在遍历过程中修改字典
+            error_keys = []
+            for key, value in self.status.items(): 
+                if pattern.match(key) and value == "2":
+                    error_keys.append(key)
+            
+            # 处理错误代码
+            if error_keys:
+                # 如果有错误，使用第一个错误键
+                self.status["error_code"] = error_keys[0]
+            else:
+                # 如果没有错误，设置为 "0"
+                self.status["error_code"] = "0"
+
         self.use_time = data.get("useTime")
+
         self.offline_state = data.get("offlineState")
-        self.onOff = self.status.get("t_power")
+
+        if self.type_code in ["032", "027", "030", "025"]:
+           self.onOff = 1 
+        else:
+            self.onOff = self.status.get("t_power", 0)
         self.seq = data.get("seq")
         self.create_time = data.get("createTime")
         self._is_online = self.offline_state == 1
         self._is_onOff = self.onOff == 1 or self.onOff == "1"
+        self._program = None
 
         _LOGGER.debug(
             "Device %s (type: %s-%s) onOff: %s, _is_onOff: %s",
@@ -122,10 +151,27 @@ class DeviceInfo:
             self._is_onOff
         )
 
+    def set_program(self, program: dict[str, Any]) -> None:
+        self._program = program
+
+    @property
+    def program(self) -> dict[str, Any]:
+        """Return program."""
+        return self._program
+
     @property
     def is_online(self) -> bool:
         """Return if device is online."""
         return self._is_online
+
+
+    @property
+    def is_hisense(self):
+        if self.type_code in ["030"]:
+            return True
+        else:
+            return False
+
 
     @property
     def failed_data(self) -> List[str]:
@@ -135,7 +181,7 @@ class DeviceInfo:
     def is_onOff(self) -> bool:
         """Return if device is online."""
         return self._is_onOff
-
+    
     def get_device_type(self) -> DeviceType | None:
         """Get device type information."""
         if not self.type_code or not self.feature_code:
@@ -160,6 +206,20 @@ class DeviceInfo:
     def is_supported(self) -> bool:
         """Check if this device type is supported."""
         supported_device_types = ["009", "008", "006"]
+        return self.type_code in supported_device_types
+
+    def is_dishwasher(self) -> bool:
+        """Check if this device type is supported."""
+        supported_device_types = ["015", "e15"]
+        return self.type_code in supported_device_types
+
+    def is_dryer(self) -> bool:
+        """Check if this device type is supported."""
+        supported_device_types = ["030", "032"]
+        return self.type_code in supported_device_types
+    def is_wm(self) -> bool:
+        """Check if this device type is supported."""
+        supported_device_types = ["025","027"]
         return self.type_code in supported_device_types
 
     def is_devices(self) -> bool:
@@ -196,7 +256,6 @@ class DeviceInfo:
             device_type = self.get_device_type()
             if not device_type:
                 return False
-
 
             if not parser:
                 return False

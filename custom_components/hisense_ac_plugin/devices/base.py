@@ -127,3 +127,6 @@ class BaseDeviceParser(ABC):
             return valid
             
         return True
+
+    def update_attribute(self, param, programAttribute):
+        pass

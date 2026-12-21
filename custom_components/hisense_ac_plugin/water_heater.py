@@ -26,6 +26,7 @@ from .coordinator import HisenseACPluginDataUpdateCoordinator
 from .models import DeviceInfo as HisenseDeviceInfo
 
 _LOGGER = logging.getLogger(__name__)
+
 # 自定义新的操作模式常量
 STATE_DUAL_1 = "STATE_DUAL_1"
 STATE_DUAL_MODE = "STATE_DUAL_MODE"
@@ -73,7 +74,7 @@ async def async_setup_entry(
         for device_id, device in devices.items():
             _LOGGER.debug("Processing 035: %s", device.to_dict())
             if isinstance(device, HisenseDeviceInfo) and device.type_code == "035" and device.feature_code == "699":
-                _LOGGER.info(
+                _LOGGER.debug(
                     "Adding 035 entity for device: %s (type: %s-%s)",
                     device.name,
                     device.type_code,
@@ -152,9 +153,10 @@ class HisenseWaterHeater(CoordinatorEntity, WaterHeaterEntity):
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, device.device_id)},
             name=device.name,
-            manufacturer="Hisense",
-            model=f"{device.type_name} ({device.feature_name})",
+            manufacturer=device.brand,
+            model=f"{device.type_name} ",
         )
+        _LOGGER.debug("waterHeater init, %s", self._attr_device_info)
         _LOGGER.debug("进入热水器实体: %s", device.feature_name)
         device_type = device.get_device_type()
         if device_type:
@@ -505,8 +507,8 @@ class Atw035699WaterHeater(CoordinatorEntity, WaterHeaterEntity):
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, device.device_id)},
             name=device.name,
-            manufacturer="Hisense",
-            model=f"{device.type_name} ({device.feature_name})",
+            manufacturer=device.brand,
+            model=f"{device.type_name} ",
         )
         _LOGGER.debug("进入ATW 035-699热水器实体: %s", device.feature_name)
         self.current_mode = self._device.get_status_value(StatusKey.MODE)
