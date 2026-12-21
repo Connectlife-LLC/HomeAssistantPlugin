@@ -21,7 +21,6 @@ from .api import HisenseApiClient
 from .models import DeviceInfo as HisenseDeviceInfo
 
 _LOGGER = logging.getLogger(__name__)
-
 # Define number types
 NUMBER_TYPES = {
     "t_zone1water_settemp1": {
@@ -47,8 +46,68 @@ NUMBER_TYPES = {
         "max_value": 32,
         "step": 0.5,
         "description": "Set 2温区设置值"
-    }
+    },
+
 }
+
+DRYER_NUMBER_TYPES = {
+    # "DelayEndTime_Hour": {
+    #     "key": "DelayEndTime_Hour",
+    #     "name": "延迟结束时间（小时）",
+    #     "description": "延迟结束时间（小时）",
+    #     "icon": "mdi:timer-outline",
+    #     "device_class": NumberDeviceClass.DURATION,
+    #     "mode": NumberMode.AUTO,
+    #     "unit": "小时",
+    #     "min_value": 0,
+    #     "max_value": 23,
+    #     "step": 1,
+    # },
+    # "DelayEndTime_Minute": {
+    #     "key": "DelayEndTime_Minute",
+    #     "name": "延迟结束时间（分钟）",
+    #     "description": "延迟结束时间（分钟）",
+    #     "device_class": NumberDeviceClass.DURATION,
+    #     "mode": NumberMode.AUTO,
+    #     "unit": "分钟",
+    #     "icon": "mdi:timer-outline",
+    #     "min_value": 0,
+    #     "max_value": 59,
+    #     "step": 1,
+    # },
+
+
+}
+WM_NUMBER_TYPES = {
+    # "WM_DelayEndTime_Hour": {
+    #     "key": "DelayEndTime",
+    #     "name": "延迟结束时间（小时）",
+    #     "description": "延迟结束时间（小时）",
+    #     "icon": "mdi:timer-outline",
+    #     "device_class": NumberDeviceClass.DURATION,
+    #     "mode": NumberMode.AUTO,
+    #     "unit": "小时",
+    #     "min_value": 0,
+    #     "max_value": 23,
+    #     "step": 1,
+    # },
+    # "WM_DelayEndTime_Minute": {
+    #     "key": "DelayEndTime_Minute",
+    #     "name": "延迟结束时间（分钟）",
+    #     "description": "延迟结束时间（分钟）",
+    #     "device_class": NumberDeviceClass.DURATION,
+    #     "mode": NumberMode.AUTO,
+    #     "unit": "分钟",
+    #     "icon": "mdi:timer-outline",
+    #     "min_value": 0,
+    #     "max_value": 59,
+    #     "step": 1,
+    # },
+
+
+}
+
+
 
 async def async_setup_entry(
     hass: HomeAssistant,
@@ -71,33 +130,70 @@ async def async_setup_entry(
         for device_id, device in devices.items():
             _LOGGER.debug("Processing device for numbers: %s", device.to_dict())
 
-            if isinstance(device, HisenseDeviceInfo) and device.is_devices():
-                # Add numbers for each supported feature
-                for number_type, number_info in NUMBER_TYPES.items():
-                    # Check if the device supports this attribute
-                    parser = coordinator.api_client.parsers.get(device.device_id)
-                    if device.has_attribute(number_info["key"], parser):
-                        if device.status.get("f_zone2_select") == "0" and number_type == "t_zone2water_settemp2":
-                            continue
-                        _LOGGER.info(
-                            "Adding %s number for device: %s",
-                            number_info["name"],
-                            device.name
-                        )
-                        entity = HisenseNumber(
-                            coordinator,
-                            device,
-                            number_type,
-                            number_info
-                        )
-                        entities.append(entity)
-            else:
-                _LOGGER.warning(
-                    "Skipping unsupported device: %s-%s (%s)",
-                    getattr(device, 'type_code', None),
-                    getattr(device, 'feature_code', None),
-                    getattr(device, 'name', None)
-                )
+            if isinstance(device, HisenseDeviceInfo):
+                if device.is_dryer():
+                    for number_type, number_info in DRYER_NUMBER_TYPES.items():
+                        # Check if the device supports this attribute
+                        parser = coordinator.api_client.parsers.get(device.device_id)
+                        if device.has_attribute(number_info["key"], parser):
+                            _LOGGER.debug(
+                                "Adding %s number for device: %s",
+                                number_info["name"],
+                                device.name
+                            )
+
+                            entity = HisenseNumber(
+                                coordinator,
+                                device,
+                                number_type,
+                                number_info
+                            )
+                            entities.append(entity)
+                if device.is_wm():
+                    for number_type, number_info in WM_NUMBER_TYPES.items():
+                        # Check if the device supports this attribute
+                        parser = coordinator.api_client.parsers.get(device.device_id)
+                        if device.has_attribute(number_info["key"], parser):
+                            _LOGGER.debug(
+                                "Adding wm %s number for device: %s",
+                                number_info["name"],
+                                device.name
+                            )
+
+                            entity = HisenseNumber(
+                                coordinator,
+                                device,
+                                number_type,
+                                number_info
+                            )
+                            entities.append(entity)
+                if device.is_devices():
+                    # Add numbers for each supported feature
+                    for number_type, number_info in NUMBER_TYPES.items():
+                        # Check if the device supports this attribute
+                        parser = coordinator.api_client.parsers.get(device.device_id)
+                        if device.has_attribute(number_info["key"], parser):
+                            if device.status.get("f_zone2_select") == "0" and number_type == "t_zone2water_settemp2":
+                                continue
+                            _LOGGER.debug(
+                                "Adding %s number for device: %s",
+                                number_info["name"],
+                                device.name
+                            )
+                            entity = HisenseNumber(
+                                coordinator,
+                                device,
+                                number_type,
+                                number_info
+                            )
+                            entities.append(entity)
+                else:
+                    _LOGGER.warning(
+                        "Skipping unsupported device: %s-%s (%s)",
+                        getattr(device, 'type_code', None),
+                        getattr(device, 'feature_code', None),
+                        getattr(device, 'name', None)
+                    )
 
         if not entities:
             _LOGGER.warning("No supported numbers found")
@@ -150,8 +246,8 @@ class HisenseNumber(CoordinatorEntity, NumberEntity):
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, device.device_id)},
             name=device.name,
-            manufacturer="Hisense",
-            model=f"{device.type_name} ({device.feature_name})",
+            manufacturer=device.brand,
+            model=f"{device.type_name} ",
         )
         self._attr_icon = number_info["icon"]
         self._attr_device_class = number_info.get("device_class")
@@ -236,20 +332,21 @@ class HisenseNumber(CoordinatorEntity, NumberEntity):
             return False
         # 新增：设备关机状态下不可用
         power_status = self._device.get_status_value("t_power")
-        if power_status != "1":
+        if power_status is not None and power_status != "1":
             _LOGGER.debug("设备已关机，实体不可用")
             return False
         current_mode = self._device.get_status_value("t_work_mode")
         # 判断自动模式
-        if current_mode in ["15", "3", "16"]:
+        if current_mode is not None and current_mode in ["15", "3", "16"]:
             _LOGGER.debug("设备处于自动模式，温度控制不可用")
             return False
 
         # 判断温区2在制冷或制冷+生活热水模式下是否禁用
         if self._number_type == "t_zone2water_settemp2":
-            if current_mode in ["1", "5"]:  # 对应制冷和制冷+生活热水模式
+            if current_mode is not None and current_mode in ["1", "5"]:  # 对应制冷和制冷+生活热水模式
                 _LOGGER.debug("当前模式 %s 禁用温区2控制", current_mode)
                 return False
+
 
         return True
 
@@ -261,6 +358,7 @@ class HisenseNumber(CoordinatorEntity, NumberEntity):
             return None
 
         value = device.get_status_value(self._number_key)
+        _LOGGER.debug("number key = %s, value = %s", self._number_key, value)
         if value is None:
             return None
 
@@ -287,14 +385,22 @@ class HisenseNumber(CoordinatorEntity, NumberEntity):
         """Set new target value."""
         try:
             # Ensure the value is within the valid range
+            _LOGGER.debug("setting native value to %s", value)
             if value < self._attr_native_min_value or value > self._attr_native_max_value:
                 _LOGGER.error("Value out of range: %s", value)
                 return
 
             # Convert value to integer before sending to device
-            await self.coordinator.async_control_device(
-                puid=self._device_id,
-                properties={self._number_key: str(value)},
-            )
+            if self._number_key == "DelayEndTime_Hour" or self._number_key == "DelayEndTime_Minute" or self._number_key == "DelayEndTime":
+
+                await self.coordinator.async_control_device(
+                    puid=self._device_id,
+                    properties={self._number_key: value},
+                )
+            else:
+                await self.coordinator.async_control_device(
+                    puid=self._device_id,
+                    properties={self._number_key: str(value)},
+                )
         except Exception as err:
             _LOGGER.error("Failed to set %s: %s", self._attr_name, err)

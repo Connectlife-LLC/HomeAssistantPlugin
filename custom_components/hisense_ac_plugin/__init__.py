@@ -2,10 +2,8 @@
 from __future__ import annotations
 
 import logging
-import time
+from datetime import datetime
 from typing import Any
-
-import voluptuous as vol
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
@@ -21,31 +19,25 @@ from .coordinator import HisenseACPluginDataUpdateCoordinator
 from .config_flow import OAuth2FlowHandler
 
 _LOGGER = logging.getLogger(__name__)
-
 # This integration can only be configured via config entry
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
-PLATFORMS: list[Platform] = [Platform.CLIMATE, Platform.SWITCH, Platform.WATER_HEATER, Platform.NUMBER, Platform.SENSOR, Platform.HUMIDIFIER]
-
+PLATFORMS: list[Platform] = [Platform.CLIMATE, Platform.SWITCH, Platform.WATER_HEATER, Platform.NUMBER, Platform.SENSOR, Platform.HUMIDIFIER, Platform.SELECT , Platform.TIME]
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
-    """Set up the Hisense AC Plugin component."""
-    _LOGGER.debug("Setting up Hisense AC Plugin")
+    """Set up the Hisense ConnectLife component."""
+    _LOGGER.debug("Setting up Hisense ConnectLife")
 
     hass.data.setdefault(DOMAIN, {})
 
-    implementation = HisenseOAuth2Implementation(
-        hass,
-    )
-    
     OAuth2FlowHandler.async_register_implementation(
         hass,
-        implementation,
+        HisenseOAuth2Implementation(hass),
     )
     
     return True
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    """Set up Hisense AC Plugin from a config entry."""
+    """Set up Hisense ConnectLife from a config entry."""
     _LOGGER.debug("Setting up config entry: %s", entry.title)
 
     implementation = await config_entry_oauth2_flow.async_get_config_entry_implementation(
@@ -60,13 +52,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     if token_info is None:
         token_info = entry.data.get("token", {})
     
-    if "expires_in" in token_info and "expires_at" not in token_info:
-        token_info["expires_at"] = time.time() + token_info["expires_in"]
+    if "expires_in" in token_info:
+        token_info["expires_at"] = datetime.now().timestamp() + int(token_info["expires_in"])
     
-    _LOGGER.debug("Token info: %s", {
-        k: '***' if k in ('access_token', 'refresh_token') else v 
-        for k, v in token_info.items()
-    })
     
     # Create our custom OAuth2Session that wraps the HA session
     oauth_session = OAuth2Session(
@@ -101,3 +89,5 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         hass.data[DOMAIN].pop(entry.entry_id)
 
     return unload_ok
+
+

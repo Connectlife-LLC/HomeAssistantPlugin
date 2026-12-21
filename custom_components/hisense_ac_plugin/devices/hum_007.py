@@ -86,5 +86,5 @@ class Humidity007Parser(BaseDeviceParser):
 
     def remove_attribute(self, key: str) -> None:
         """移除指定的属性"""
-        if key in self._attributes:
-            del self._attributes[key]
+        if key in self.attributes:
+            del self.attributes[key]

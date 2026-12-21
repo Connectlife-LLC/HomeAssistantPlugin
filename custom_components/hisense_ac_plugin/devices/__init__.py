@@ -5,10 +5,17 @@ import logging
 from .atw_035_699 import SplitWater035699Parser
 from .base import BaseDeviceParser
 from .base_bean import BaseBeanParser
+from .bean_008_399 import Split008399Parser
+from .dishwasher_bean import DishWasherParser
+from .dryer_030 import Dryer030Parser
+from .dryer_032 import Dryer032Parser
 from .hum_007 import Humidity007Parser
+from .hum_007_499 import Humidity007499Parser
 from .split_ac_009_199 import SplitAC009199Parser
+from .washing_machine import WashingMachineParser
 from .window_ac_008_399 import WindowAC008399Parser
 from .bean_006_299 import Split006299Parser
+from .washing_machine_asko import WashingMachineAskoParser
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -16,7 +23,13 @@ _LOGGER = logging.getLogger(__name__)
 DEVICE_PARSERS: Dict[tuple[str, str], Type[BaseDeviceParser]] = {
     ("035", "699"): SplitWater035699Parser,
     ("006", "299"): Split006299Parser,
+    ("008", "399"): Split008399Parser,
+    ("009", "199"): SplitAC009199Parser,
     ("007", ""): Humidity007Parser,
+    ("007", "499"): Humidity007499Parser,
+    ("025", "300"): WashingMachineParser,
+    ("027", "300"): WashingMachineAskoParser,
+    ("035", "699"): SplitWater035699Parser,
 }
 
 
@@ -29,6 +42,22 @@ def get_device_parser(device_type: str , feature_code: str) -> Type[BaseDevicePa
     if device_type == "007":
         _LOGGER.debug("除湿机设备 %s", device_type)
         return Humidity007Parser
+    if device_type == "015" or device_type == "e15":
+        _LOGGER.debug("洗碗机设备 %s", device_type)
+        return DishWasherParser
+    if device_type == "030":
+        _LOGGER.debug("干衣机030设备 %s", device_type)
+        return Dryer030Parser
+    if device_type == "032":
+        _LOGGER.debug("干衣机032设备 %s", device_type)
+        return Dryer032Parser
+    if device_type == "025":
+        _LOGGER.debug("洗衣机设备 %s", device_type)
+        return WashingMachineParser
+    if device_type == "027":
+        _LOGGER.debug("洗衣机设备_asko %s", device_type)
+        return WashingMachineAskoParser
+
     # 预设的设备类型集合
     supported_device_types = ["009", "008", "006", "016"]
     if device_type in supported_device_types:

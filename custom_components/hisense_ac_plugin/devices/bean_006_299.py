@@ -16,8 +16,8 @@ class Split006299Parser(BaseDeviceParser):
 
     def remove_attribute(self, key: str) -> None:
         """移除指定的属性"""
-        if key in self._attributes:
-            del self._attributes[key]
+        if key in self.attributes:
+            del self.attributes[key]
 
 
     @property
@@ -97,8 +97,8 @@ class Split006299Parser(BaseDeviceParser):
                     },
                     read_write="RW"
                 ),
-                "f_power_consumption": DeviceAttribute(
-                    key="f_power_consumption",
+                "electric": DeviceAttribute(
+                    key="electric",
                     name="电量累积消耗值",
                     attr_type="Number",
                     read_write="R"

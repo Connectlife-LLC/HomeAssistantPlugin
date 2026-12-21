@@ -13,7 +13,6 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from .models import ApiClientProtocol, NotificationInfo
 
 _LOGGER = logging.getLogger(__name__)
-
 class HisenseWebSocket:
     """WebSocket client for Hisense AC."""
 
@@ -159,7 +158,7 @@ class HisenseWebSocket:
                         _LOGGER.debug("Decoded message content: %s", decoded_content)
                         
                         data = json.loads(decoded_content)
-                        self.message_callback(data)
+                        await self.message_callback(data)
                     except base64.binascii.Error as err:
                         _LOGGER.error("Failed to decode base64 message: %s", err)
                     except UnicodeDecodeError as err:
@@ -236,3 +235,8 @@ class HisenseWebSocket:
         self._ws = None
         self._task = None
         _LOGGER.debug("WebSocket disconnected")
+    
+    @property
+    def phone_code(self) -> str:
+        """Return the current phone code."""
+        return self._phone_code
